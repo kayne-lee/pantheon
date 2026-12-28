@@ -11,19 +11,18 @@ from other people's work are labelled as such below.
 
 ## Why
 
-Skills, MCP servers and memory systems are easy to add and rarely measured. The
-prior work collected so far suggests that is a problem:
+Skills, MCP servers and memory systems are easy to add and rarely measured in the
+setup where they are used. Published results disagree about whether they help:
 
-- SkillsBench reports that skills raise pass rates by about 16 percentage points
-  on average, with high variance across models and harnesses.
-- Its worst case was a drop of 39.3 points, on work the base model already
-  handled well.
-- Benefit peaks at roughly 2 to 3 loaded skills, then falls as context fills.
-- An ETH Zurich study found developer-written context files improved task
-  completion by only about 4%.
-
-These figures were carried over from skillForge's notes and are to be checked
-against the original papers.
+- **Skills:** [SkillsBench](https://arxiv.org/html/2602.12670v4) reports +16.6
+  points on average for curated skills.
+  [SWE-Skills-Bench](https://arxiv.org/html/2603.15401) reports about +0.3 points
+  over 98 public ones.
+- **Tools:** [one study](https://arxiv.org/abs/2609.11999) found that adding typed
+  tools to an agent that already had bash gave no detectable overall gain.
+- **Context files:** [an ETH Zurich study](https://arxiv.org/html/2602.11988)
+  found files written by developers improved completion by 2.4%, which was not
+  statistically significant, while raising cost.
 
 ## Questions
 
@@ -40,9 +39,9 @@ Every addition is a **condition**, compared against the same agent without it.
 
 | Addition | What varies | Extra measures |
 |---|---|---|
-| Skills | One skill, a bundle, or a new version of a skill | Contribution within the bundle |
-| MCP servers | Server present or absent, tool descriptions, schemas, number of tools | Tool selection accuracy, argument validity, chain length |
-| Memory | None, full history, or a memory system | Recall accuracy, handling of contradicted facts |
+| Skills | No skill, the skill, irrelevant text of the same length, or a bundle | Contribution within the bundle |
+| MCP servers | Built-in tools only, built-in tools plus server, server only; then descriptions, schemas and number of tools | Tool selection accuracy, argument validity, chain length |
+| Memory | None, full history, plain search over past text, or a memory system | Tokens spent writing and reading memory |
 
 All of them report task pass rate, tokens, latency and cost.
 
@@ -54,10 +53,14 @@ One run is identified by `(task, model, harness, condition, seed, repetition)`.
   and seed. The result is the mean per-task difference in percentage points.
 - **Repeated.** Agents are non-deterministic, so each cell runs k times (default
   5) and a task's pass rate is a value from 0 to 1.
+- **Sized first.** A pilot measures how much results vary, and that sets the
+  number of tasks. 40 tasks can detect roughly 9 to 18 points, not 5.
 - **Honest intervals.** 95% confidence intervals come from bootstrapping over
   tasks, not runs, because the claim is about tasks like these.
-- **Stopped early.** A sequential test ends a comparison once it is decided. An
-  alpha-spending function keeps repeated peeking from inflating false positives.
+  Related tasks are resampled as a group.
+- **Stopped early.** A sequential test ends a comparison once it is decided. It
+  uses intervals adjusted for repeated peeking, which would otherwise inflate
+  false positives.
 - **Corrected.** Benjamini-Hochberg across a family of tests, with effect sizes
   next to every p-value and a minimum practical effect set before running.
 - **Priced.** Uplift is also reported per 1,000 tokens of context added.
@@ -69,9 +72,9 @@ One run is identified by `(task, model, harness, condition, seed, repetition)`.
 Additions interact, so helping alone does not mean helping in the setup someone
 actually loads. Pantheon estimates each addition's Shapley value: its marginal
 contribution averaged over the orders in which the bundle could be assembled.
-Exact computation needs 2^n combinations, so it samples permutations, using
-antithetic pairs, cached coalitions and stratification by size. Contributions
-must sum to the bundle's total uplift, and the sample count is always published.
+Running every combination takes 2^n cells, so bundles of 4 to 6 use a fixed
+fraction of them (8 to 17). That matches the Shapley value only when no three
+additions interact, so the design is always published with the result.
 
 ### Measuring and improving MCP tools
 
@@ -80,7 +83,9 @@ records them, and can serve different descriptions and schemas over the
 originals. The server is never modified, so it can be one nobody here wrote.
 
 The log separates failures by cause: wrong tool, malformed arguments, right tool
-with wrong arguments, or right call with an empty result. That points at the fix:
+with wrong arguments, or right call with an empty result. That points at
+possible fixes, each a hypothesis to test. Published evidence that rewriting
+descriptions helps is mixed.
 
 - **Rewrite descriptions** that overclaim or underclaim.
 - **Tighten schemas** so common mistakes cannot be expressed, without breaking
@@ -114,13 +119,13 @@ Ordered by dependency.
    baseline.
 2. **Paired evaluation.** Repetitions, intervals and early stopping. Done when
    one real skill has an honest uplift figure.
-3. **MCP conditions.** The recording proxy, tool selection scoring and the
-   failure breakdown.
+3. **MCP conditions.** The three arms, the recording proxy, tool selection scoring
+   and the failure breakdown.
 4. **The grid.** A second model and harness, cost per point of uplift, and
    per-task regressions.
-5. **Memory conditions.** Multi-session tasks compared with a full-history
-   baseline.
-6. **Attribution.** Shapley estimates across mixed bundles of skills, servers
+5. **Memory conditions.** Multi-session tasks compared with full history
+   and plain search.
+6. **Attribution.** Average contributions across mixed bundles of skills, servers
    and memory.
 7. **Optimization.** Description, schema and skill edits, each kept only if it
    survives measurement.
@@ -142,4 +147,8 @@ Pantheon merges two earlier projects, now archived:
   [open issues](https://github.com/kayne-lee/toolsmith/issues).
   [Full notes](docs/legacy-toolsmith.md).
 
-Background research is in [`research/`](research/).
+The [benchmark proposal](research/README.md) sets out the first experiments, with
+the sourced surveys behind it.
+
+The archived notes are kept as written. Some figures in them, such as the 39.3
+point worst case, have since been superseded; the surveys give current ones.
