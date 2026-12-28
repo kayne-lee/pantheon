@@ -18,9 +18,10 @@ class Beliefs:
     def __init__(self, user, pairs=0):
         n, log = user.n, user.history()
         # How often each item is used. An effect on a skill that never fires does not matter.
-        self.freq = (sum(np.isin(np.arange(n), list(x.used)) for x in log) + 0.1) / (len(log) + 1)
+        self.freq = (sum((np.isin(np.arange(n), list(x.used)) for x in log), np.zeros(n)) + 0.1) / (len(log) + 1)
         self.table = user.table(pairs) if pairs else {}
-        self.noise = (np.std([x.log_steps for x in log]), 0.5)    # 0.5: most a pass/fail can vary
+        step_sd = float(np.std([x.log_steps for x in log])) if len(log) >= 2 else 0.0
+        self.noise = (step_sd if step_sd > 1e-6 else 0.27, 0.5)   # 0.5: most a pass/fail can vary
         self.prior = []
         for k, (mean, doubt, spread, personal) in enumerate((COST, GAIN)):
             # Shared doubt lets the items we can see inform the ones we cannot.

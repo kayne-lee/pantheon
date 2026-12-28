@@ -77,7 +77,7 @@ def _decide(u, budget=0, table=False, min_value=0.0):
         cost.add(x, h.log_steps, COST["log_var"])
         if h.passed is not None:
             pas.add(x, h.passed, PASS["log_var"])
-    f = (sum(_x(n, h.used) for h in past)[:n] + 0.5) / (len(past) + 10)   # how often each is used
+    f = (sum((_x(n, h.used)[:n] for h in past), np.zeros(n)) + 0.5) / (len(past) + 10)   # how often each is used
 
     rng = np.random.default_rng(0)
     on = np.ones(n)
