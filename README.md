@@ -1,13 +1,38 @@
 # pantheon
 
-Does the agent context pantheon actually answer prayers, or just eat offerings?
+Are your skills and MCP servers worth it, or just eating your context?
 
-Pantheon evaluates whether the things people add to an agent's context (skills,
-MCP servers, memory, and similar) help it finish tasks, or just cost tokens. It
-measures each addition the same way, so the answers can be compared.
+People load dozens of skills and MCP servers into their coding agent. Each one takes
+up context in every session. Pantheon answers two questions about each:
 
-**Status: design stage.** There is no harness here yet and no results. Numbers
-from other people's work are labelled as such below.
+1. **What does it cost?** The context it uses, and the extra tokens and steps.
+2. **Does it help?** The same tasks run with and without it, on the model you use now.
+
+**Status: early.** `scan` works and covers the first question for Claude Code. Nothing
+here measures the second one yet, and there are no benchmark results. Numbers from
+other people's work are labelled as such below.
+
+## Try it
+
+Needs Python 3.9 or newer, and nothing else. It makes no model calls and sends nothing anywhere.
+
+```
+git clone https://github.com/kayne-lee/pantheon && cd pantheon
+python3 pantheon.py scan
+```
+
+It reads Claude Code's session logs on your machine and lists every skill, MCP server,
+startup hook and instruction file in your context, what each one costs, and how often
+your skills and servers were called. Add `--json` for the full list. The output has no
+file paths or config values, but it does name your skills and servers, and it shows the
+first line of some startup hooks. Read it before you share it.
+
+Limits: sizes are estimates (characters / 4). Skill bodies and MCP tool definitions
+cost more once they load, which is not counted. "0 calls" can mean new or rarely needed,
+not useless. Some calls are logged without a server name and are matched by tool name, so
+servers with a tool of the same name can both be credited.
+
+Run the tests with `python3 -m unittest`.
 
 ## Why
 
@@ -113,24 +138,16 @@ Pantheon does not generate or run new tool code.
 
 ## Roadmap
 
-Ordered by dependency.
+1. **Scan** (works for Claude Code). What the setup costs, with no model calls.
+2. **Setup on and off.** The same tasks with everything loaded and with nothing. First on
+   Claude Code with coding tasks, for skills and MCP servers together.
+3. **Narrow down.** If the setup hurts, switch groups of items off to find which ones.
+4. **Check again.** Compare models, and flag a result as out of date when the skill, model
+   or agent version changes.
 
-1. **Runner.** One sandboxed task, one harness, a programmatic check, a cached
-   baseline.
-2. **Paired evaluation.** Repetitions, intervals and early stopping. Done when
-   one real skill has an honest uplift figure.
-3. **MCP conditions.** The three arms, the recording proxy, tool selection scoring
-   and the failure breakdown.
-4. **The grid.** A second model and harness, cost per point of uplift, and
-   per-task regressions.
-5. **Memory conditions.** Multi-session tasks compared with full history
-   and plain search.
-6. **Attribution.** Average contributions across mixed bundles of skills, servers
-   and memory.
-7. **Optimization.** Description, schema and skill edits, each kept only if it
-   survives measurement.
-8. **Upkeep.** A CI check that fails when an edit reduces uplift, and
-   re-measurement when models change.
+Later: Codex, Antigravity, OpenCode and Grok, then documents and writing tasks, published
+results, and memory. The [issues](https://github.com/kayne-lee/pantheon/issues/14) list the
+work in order.
 
 ## Where this came from
 

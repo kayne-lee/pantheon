@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pantheon"
+version = "0.1.0"
+description = "Find out whether your agent's skills and MCP servers are worth their context"
+requires-python = ">=3.9"
+
+[project.scripts]
+pantheon = "pantheon:main"
+
+[tool.setuptools]
+py-modules = ["pantheon"]
