@@ -1,0 +1,7 @@
+{
+  "id": "semver-sort",
+  "split": "dev",
+  "skill_kinds": ["feature", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Implement `sort_versions(versions)` in `semver.py` so it sorts Semantic Versioning 2.0 strings in ascending order: compare major, minor, patch numerically; a prerelease version (`1.0.0-alpha.1`) sorts before the normal release (`1.0.0`); compare prerelease dot-separated identifiers numerically when both are digits and lexicographically otherwise (numeric < non-numeric); ignore build metadata (`+...`) for precedence. Raise `ValueError` on invalid versions. Keep `test_basic.py` passing."
+}
