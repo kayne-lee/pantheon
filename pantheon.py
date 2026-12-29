@@ -194,15 +194,64 @@ def main(argv=None):
     cmd.add_argument("--top", type=int, default=15, help="how many items to list (default 15)")
     cmd.add_argument("--json", action="store_true", help="print every item as JSON")
     cmd.add_argument("--claude-dir", default=os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+    setup_p = commands.add_parser("setup", help="compare your full setup against a clean session")
+    setup_p.add_argument("--model", default="sonnet", help="Claude model alias or ID (default sonnet)")
+    setup_p.add_argument("--effort", default="medium", help="effort level (default medium)")
+    setup_p.add_argument("--max-tasks", type=int, default=12, help="number of tasks to run (default 12)")
+    setup_p.add_argument("--tasks-dir", default=None, help="folder containing tasks")
+    setup_p.add_argument("--max-runs", type=int, default=None, help="stop after this many runs")
+    setup_p.add_argument("--max-cost-usd", type=float, default=None, help="stop once cost reaches this USD amount")
+    setup_p.add_argument("--max-five-hour-share", type=float, default=None, help="stop once 5-hour limit share is used")
+    setup_p.add_argument("--out", default=None, help="path to save JSON results")
+    setup_p.add_argument("--yes", action="store_true", help="skip confirmation prompt")
+    setup_p.add_argument("--json", action="store_true", help="print result as JSON")
+    setup_p.add_argument("--claude-dir", default=os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
     args = parser.parse_args(argv)
-    result = scan(args.claude_dir, os.getcwd(), args.days)
-    if result is None:
-        print("No Claude Code session with loaded skills or servers was found. Start one, then run this again.", file=sys.stderr)
+    if args.command == "scan":
+        result = scan(args.claude_dir, os.getcwd(), args.days)
+        if result is None:
+            print("No Claude Code session with loaded skills or servers was found. Start one, then run this again.", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            report(result, args.top)
+        return 0
+
+    import setup_cmd
+    import tasks as task_pack
+
+    def ask_confirm(prompt_text):
+        reply = input(prompt_text).strip().lower()
+        return reply in ("y", "yes")
+
+    record = setup_cmd.run_setup(
+        tasks_dir=Path(args.tasks_dir) if args.tasks_dir else task_pack.TASKS_DIR,
+        max_tasks=args.max_tasks,
+        model=args.model,
+        effort=args.effort,
+        max_runs=args.max_runs,
+        max_cost_usd=args.max_cost_usd,
+        max_five_hour_share=args.max_five_hour_share,
+        claude_dir=args.claude_dir,
+        project_dir=os.getcwd(),
+        out_path=args.out,
+        confirm=None if args.yes else ask_confirm,
+    )
+    if record["status"] == "precheck_failed":
+        print("Pre-flight check failed; no paid runs were started:", file=sys.stderr)
+        for err in record["precheck"]["errors"]:
+            print(f"  - {err}", file=sys.stderr)
         return 1
+    if record["status"] == "cancelled":
+        print("Cancelled; no paid runs were started.")
+        return 0
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(record, indent=2))
     else:
-        report(result, args.top)
+        print(setup_cmd.format_setup_report(record))
     return 0
 
 
