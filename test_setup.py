@@ -100,6 +100,7 @@ class SetupCommandTest(unittest.TestCase):
         prompts = []
         res = setup_cmd.run_setup(
             claude_cmd=cmd,
+            max_tasks=2,
             out_path=self.tmp / "out.json",
             confirm=lambda msg: (prompts.append(msg), False)[1],
         )
@@ -113,6 +114,7 @@ class SetupCommandTest(unittest.TestCase):
         out_path = self.tmp / "setup.json"
         res = setup_cmd.run_setup(
             claude_cmd=cmd,
+            max_tasks=2,
             model="sonnet",
             effort="low",
             out_path=out_path,
