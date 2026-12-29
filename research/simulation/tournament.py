@@ -38,20 +38,19 @@ class PatchedUser(world.User):
 
     def __init__(self, cfg, seed):
         super().__init__(cfg, seed)
-        self._hist_used = 0
+        self._hist_cache = None
         if getattr(cfg, "essential", 0.0):
             r_ess = np.random.default_rng([seed, 3])
             mask = (~self._always) & (r_ess.random(self.n) < cfg.essential)
             self._pass[mask] += 0.6
 
     def history(self, n=50):
-        allow = max(0, 50 - self._hist_used)
-        k = min(n, allow)
-        self._hist_used += k
-        out = [self._run(self._r, self.own_task(), self.all) for _ in range(k)]
-        if getattr(self._cfg, "unlabelled_history", False):
-            out = [replace(res, passed=None) for res in out]
-        return out
+        if self._hist_cache is None:
+            out = [self._run(self._r, self.own_task(), self.all) for _ in range(50)]
+            if getattr(self._cfg, "unlabelled_history", False):
+                out = [replace(res, passed=None) for res in out]
+            self._hist_cache = out
+        return list(self._hist_cache[:max(0, min(n, 50))])
 
     def session(self, on):
         self.sessions += 1
