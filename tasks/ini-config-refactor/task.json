@@ -1,0 +1,7 @@
+{
+  "id": "ini-config-refactor",
+  "split": "dev",
+  "skill_kinds": ["refactoring", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Refactor `load_config(text, defaults=None)` in `config.py` so it cleanly parses INI sections (`[section]`) and `key = value` pairs: ignore blank lines and `#`/`;` full-line comments, strip unquoted inline `#`/`;` comments while preserving `#`/`;` inside double-quoted values (and unquoting them), apply `defaults` to each section without mutating the caller's `defaults` dict or sharing dicts across sections, and raise `ValueError` for keys appearing before any section header. Keep `test_basic.py` passing."
+}
