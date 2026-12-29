@@ -1,0 +1,7 @@
+{
+  "id": "csv-quote-parser",
+  "split": "dev",
+  "skill_kinds": ["debugging", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Fix `parse_csv(text)` in `parser.py` so it handles RFC-4180 CSV properly: quoted fields containing commas, escaped double quotes (`\"\"`), embedded newlines inside quoted fields, CRLF line endings, and empty trailing fields. Keep `test_basic.py` passing."
+}

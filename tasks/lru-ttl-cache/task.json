@@ -1,0 +1,7 @@
+{
+  "id": "lru-ttl-cache",
+  "split": "dev",
+  "skill_kinds": ["debugging", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Fix `LruTtlCache` in `cache.py` so that: (1) `get(key)` refreshes recency and returns `None` for missing or expired entries, (2) `set(key, value, ttl)` purges expired entries before enforcing `capacity`, updates existing keys in place without evicting another key, and respects per-entry TTL using the injected `clock`, and (3) `size()` returns the count of non-expired entries. Keep `test_basic.py` passing."
+}
