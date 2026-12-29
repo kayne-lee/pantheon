@@ -140,14 +140,12 @@ Pantheon does not generate or run new tool code.
 
 1. **Scan** (works for Claude Code). What the setup costs, with no model calls.
 2. **Setup on and off.** The same tasks with everything loaded and with nothing. First on
-   Claude Code with coding tasks, for skills and MCP servers together.
+   Claude Code with coding tasks.
 3. **Narrow down.** If the setup hurts, switch groups of items off to find which ones.
 4. **Check again.** Compare models, and flag a result as out of date when the skill, model
    or agent version changes.
 
-Later: Codex, Antigravity, OpenCode and Grok, then documents and writing tasks, published
-results, and memory. The [issues](https://github.com/kayne-lee/pantheon/issues/14) list the
-work in order.
+The [full roadmap](ROADMAP.md) has the build order, the issues, and why it is built this way.
 
 ## Where this came from
 

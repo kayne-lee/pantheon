@@ -1,10 +1,7 @@
 # Build plan
 
-> **Partly replaced.** The [reviews](research/plan-review/) and the
-> [simulation](research/simulation/README.md) argued against building this as written. The
-> order of work is now the [README roadmap](README.md#roadmap): scan, whole setup on and off,
-> narrow down, then check again on new models. Claude Code comes first. The milestones below
-> are kept for their detail, not their order.
+> **Replaced by the [roadmap](ROADMAP.md).** The [reviews](research/plan-review/) and later
+> tests argued against building this as written. It is kept for its background and sources.
 
 **Goal:** tell people whether each skill and MCP server in their setup helps or
 hurts **on the model they use now**, for a small part of their plan.
