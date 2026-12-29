@@ -71,7 +71,7 @@ def _strategy(budget, cut_margin=0.08):
         def often():
             """Posterior usage rate blending rare-item shrinkage with always-on frequency."""
             tot_s = seen + base_seen
-            tot_n = 50.0 + base_n
+            tot_n = float(len(logs) + base_n)
             p_rare = (tot_s + 0.85) / (tot_n + 24.0)
             p_alw = (tot_s + 0.5) / (tot_n + 1.0)
             w_alw = np.clip((tot_s / tot_n - 0.15) / 0.20, 0.0, 1.0)
