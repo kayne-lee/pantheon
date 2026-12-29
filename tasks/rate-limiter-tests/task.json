@@ -1,0 +1,7 @@
+{
+  "id": "rate-limiter-tests",
+  "split": "held_out",
+  "skill_kinds": ["testing", "python"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Write thorough unit tests in `test_limiter.py` for `TokenBucket` in `limiter.py` (using `unittest` and a fake `clock` function). Your tests must pass on `limiter.py` and cover: burst capacity capping after idle time, rejecting calls when tokens are insufficient without consuming tokens, refilling over time, and rejecting non-positive `cost` or `capacity`."
+}
