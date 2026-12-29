@@ -268,5 +268,145 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(parsed["turns"], 1)
 
 
+class ArmsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def fake_claude(self, body):
+        script = write_script(self.tmp / "fake_claude_ctx.py", body)
+        return [sys.executable, str(script)]
+
+    def test_clean_env_and_arm_config(self):
+        base = {
+            "PATH": "/usr/bin",
+            "HOME": "/Users/test",
+            "CLAUDECODE": "1",
+            "CLAUDE_CONFIG_DIR": "/tmp/c",
+            "MCP_TIMEOUT": "10",
+            "ANTHROPIC_API_KEY": "sk-secret",
+        }
+        clean_args, clean_e = runner.arm_config("clean", base)
+        self.assertEqual(clean_args, ["--setting-sources", "project", "--strict-mcp-config"])
+        self.assertEqual(clean_e, {"PATH": "/usr/bin", "HOME": "/Users/test"})
+
+        full_args, full_e = runner.arm_config("full", base)
+        self.assertEqual(full_args, [])
+        self.assertEqual(full_e, {"PATH": "/usr/bin", "HOME": "/Users/test", "MCP_CONNECTION_NONBLOCKING": "0"})
+
+        with self.assertRaises(ValueError):
+            runner.arm_config("invalid", base)
+
+    def test_canary_items_appear_in_full_and_not_in_clean_and_missing_scan_items_listed(self):
+        cmd = self.fake_claude("""\
+            import os, sys
+
+            is_clean = "--setting-sources" in sys.argv and "--strict-mcp-config" in sys.argv
+            if is_clean:
+                print("\\n".join([
+                    "## Context Usage",
+                    "### Skills",
+                    "| Skill | Source | Tokens |",
+                    "|-------|--------|--------|",
+                    "| code-review | Built-in | ~480 |",
+                ]))
+            else:
+                assert os.environ.get("MCP_CONNECTION_NONBLOCKING") == "0"
+                print("\\n".join([
+                    "## Context Usage",
+                    "### MCP Tools",
+                    "| Tool | Server | Tokens |",
+                    "|------|--------|--------|",
+                    "| mcp__canary_mcp__ping | canary_mcp | 120 |",
+                    "### Memory Files",
+                    "| Type | Path | Tokens |",
+                    "|------|------|--------|",
+                    "| User | /Users/test/.claude/CLAUDE.md | 200 |",
+                    "### Skills",
+                    "| Skill | Source | Tokens |",
+                    "|-------|--------|--------|",
+                    "| code-review | Built-in | ~480 |",
+                    "| canary-skill | User | ~90 |",
+                ]))
+        """)
+
+        scan_items = [
+            {"kind": "skill", "name": "canary-skill"},
+            {"kind": "mcp", "name": "canary_mcp"},
+            {"kind": "mcp", "name": "editor_only_mcp"},
+            {"kind": "file", "name": "CLAUDE.md (User)"},
+        ]
+        check = runner.check_arms(claude_cmd=cmd, scan_items=scan_items)
+        self.assertTrue(check["ok"], check["errors"])
+        self.assertEqual(check["errors"], [])
+        self.assertEqual(check["clean"]["mcp_servers"], [])
+        self.assertEqual(check["clean"]["memory_files"], [])
+        self.assertEqual([s["name"] for s in check["clean"]["skills"]], ["code-review"])
+
+        self.assertEqual(check["full"]["mcp_servers"], ["canary_mcp"])
+        self.assertEqual([f["path"] for f in check["full"]["memory_files"]], ["/Users/test/.claude/CLAUDE.md"])
+        self.assertIn("canary-skill", [s["name"] for s in check["full"]["skills"]])
+        self.assertEqual(check["not_loaded"], [{"kind": "mcp", "name": "editor_only_mcp"}])
+
+    def test_check_arms_stops_on_clean_leak_or_connecting_servers(self):
+        cmd = self.fake_claude("""\
+            import sys
+            is_clean = "--setting-sources" in sys.argv
+            if is_clean:
+                print("\\n".join([
+                    "## Context Usage",
+                    "### MCP Tools",
+                    "| Tool | Server | Tokens |",
+                    "|------|--------|--------|",
+                    "| mcp__leaked__op | leaked | 50 |",
+                    "### Memory Files",
+                    "| Type | Path | Tokens |",
+                    "|------|------|--------|",
+                    "| User | /Users/test/.claude/CLAUDE.md | 200 |",
+                    "### Skills",
+                    "| Skill | Source | Tokens |",
+                    "|-------|--------|--------|",
+                    "| leaked-skill | User | ~50 |",
+                ]))
+            else:
+                print("\\n".join([
+                    "## Context Usage",
+                    "### MCP Tools",
+                    "MCP server slow_db is still connecting...",
+                ]))
+        """)
+        check = runner.check_arms(claude_cmd=cmd)
+        self.assertFalse(check["ok"])
+        joined = "\n".join(check["errors"])
+        self.assertIn("leaked-skill", joined)
+        self.assertIn("leaked", joined)
+        self.assertIn("CLAUDE.md", joined)
+        self.assertIn("connecting", joined)
+
+    def test_run_task_applies_arm_flags_and_strips_inherited_env(self):
+        seen = self.tmp / "seen.json"
+        ws = self.tmp / "ws"
+        ws.mkdir()
+        cmd = self.fake_claude(f"""\
+            import json, os, sys
+            from pathlib import Path
+            Path({str(seen)!r}).write_text(json.dumps({{
+                "argv": sys.argv[1:],
+                "claude_vars": [k for k in os.environ if k.startswith(("CLAUDE", "MCP_", "ANTHROPIC"))],
+            }}))
+            print(json.dumps({{
+                "type": "result", "subtype": "success", "is_error": False,
+                "num_turns": 1, "total_cost_usd": 0.0,
+                "usage": {{"input_tokens": 1, "output_tokens": 1}},
+            }}))
+        """)
+        env = {"PATH": os.environ.get("PATH", ""), "CLAUDE_FOO": "1", "ANTHROPIC_BAR": "2", "MCP_BAZ": "3"}
+        res = runner.run_task("hi", ws, arm="full", claude_cmd=cmd, env=env)
+        self.assertEqual(res["status"], "ok")
+        data = json.loads(seen.read_text())
+        self.assertEqual(data["claude_vars"], ["MCP_CONNECTION_NONBLOCKING"])
+
+
 if __name__ == "__main__":
     unittest.main()

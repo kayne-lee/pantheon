@@ -18,6 +18,149 @@ from pathlib import Path
 
 from pantheon import split_tool
 
+STRIPPED_ENV_PREFIXES = ("CLAUDE", "MCP_", "ANTHROPIC")
+
+
+def clean_env(base_env=None, *, extra=None):
+    """Return an environment with inherited Claude/MCP/Anthropic variables removed."""
+    source = os.environ if base_env is None else base_env
+    cleaned = {k: v for k, v in source.items() if not k.startswith(STRIPPED_ENV_PREFIXES)}
+    if extra:
+        cleaned.update(extra)
+    return cleaned
+
+
+def arm_config(arm, base_env=None):
+    """Return (cli_args, env) for the 'clean' or 'full' benchmark arm."""
+    if arm == "clean":
+        return ["--setting-sources", "project", "--strict-mcp-config"], clean_env(base_env)
+    if arm == "full":
+        return [], clean_env(base_env, extra={"MCP_CONNECTION_NONBLOCKING": "0"})
+    raise ValueError(f"Unknown arm {arm!r}; expected 'clean' or 'full'")
+
+
+def parse_context(text):
+    """Parse markdown output from `claude -p '/context'` into loaded items."""
+    section = None
+    mcp_tools = []
+    mcp_servers = set()
+    memory_files = []
+    skills = []
+    connecting = []
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("### "):
+            section = line[4:].strip().lower()
+            continue
+        if not line:
+            continue
+
+        lower = line.lower()
+        if "connecting" in lower and ("mcp" in lower or "server" in lower or (section and "mcp" in section)):
+            connecting.append(line)
+
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) < 2 or all(set(c) <= set("-: ") for c in cells):
+            continue
+
+        if section == "mcp tools":
+            if cells[0].lower() == "tool":
+                continue
+            tool_name = cells[0]
+            server_name = cells[1]
+            mcp_tools.append(tool_name)
+            if server_name:
+                mcp_servers.add(server_name)
+            if len(cells) >= 3 and "connecting" in cells[2].lower():
+                connecting.append(server_name or tool_name)
+        elif section == "memory files":
+            if cells[0].lower() in ("type", "source", "file"):
+                continue
+            memory_files.append({"type": cells[0], "path": cells[1]})
+        elif section == "skills":
+            if cells[0].lower() == "skill":
+                continue
+            skills.append({"name": cells[0], "source": cells[1]})
+
+    return {
+        "mcp_tools": mcp_tools,
+        "mcp_servers": sorted(mcp_servers),
+        "memory_files": memory_files,
+        "skills": skills,
+        "connecting_servers": connecting,
+    }
+
+
+def inspect_context(arm, cwd=None, *, claude_cmd=None, extra_args=None, env=None, timeout=60.0):
+    """Run `claude -p '/context'` for the given arm (free, no model call)."""
+    arm_args, run_env = arm_config(arm, env)
+    cmd = [
+        *(claude_cmd or ["claude"]),
+        "-p",
+        "/context",
+        "--no-session-persistence",
+        *arm_args,
+        *(extra_args or []),
+    ]
+    if cwd is None:
+        with tempfile.TemporaryDirectory(prefix="pantheon-ctx-") as tmp:
+            rc, stdout, stderr, timed_out = _run_in_group(cmd, cwd=tmp, env=run_env, timeout=timeout)
+    else:
+        rc, stdout, stderr, timed_out = _run_in_group(cmd, cwd=cwd, env=run_env, timeout=timeout)
+
+    if timed_out:
+        raise RuntimeError(f"/context timed out after {timeout}s for {arm} arm")
+    if rc != 0:
+        raise RuntimeError(f"/context failed for {arm} arm (exit {rc}): {stderr.strip()}")
+    parsed = parse_context(stdout)
+    parsed["arm"] = arm
+    return parsed
+
+
+def check_arms(*, claude_cmd=None, scan_items=None, extra_args=None, env=None, timeout=60.0):
+    """Verify clean/full isolation via free `/context` calls before any paid run."""
+    clean_ctx = inspect_context("clean", claude_cmd=claude_cmd, extra_args=extra_args, env=env, timeout=timeout)
+    full_ctx = inspect_context("full", claude_cmd=claude_cmd, extra_args=extra_args, env=env, timeout=timeout)
+
+    errors = []
+    leaked_skills = [s["name"] for s in clean_ctx["skills"] if s["source"].lower() != "built-in"]
+    if leaked_skills:
+        errors.append(f"clean arm loaded user/plugin skills: {', '.join(leaked_skills)}")
+    if clean_ctx["mcp_servers"] or clean_ctx["mcp_tools"]:
+        leaked = clean_ctx["mcp_servers"] or clean_ctx["mcp_tools"]
+        errors.append(f"clean arm loaded MCP items: {', '.join(leaked)}")
+    leaked_files = [f["path"] for f in clean_ctx["memory_files"] if f["type"].lower() != "project"]
+    if leaked_files:
+        errors.append(f"clean arm loaded user instruction files: {', '.join(leaked_files)}")
+    if full_ctx["connecting_servers"]:
+        errors.append(f"full arm still has connecting MCP servers: {', '.join(full_ctx['connecting_servers'])}")
+
+    not_loaded = []
+    if scan_items:
+        full_skills = {s["name"] for s in full_ctx["skills"]}
+        full_servers = set(full_ctx["mcp_servers"])
+        full_files = {f"{Path(f['path']).name} ({f['type']})" for f in full_ctx["memory_files"]}
+        full_file_names = {Path(f["path"]).name for f in full_ctx["memory_files"]}
+        for item in scan_items:
+            kind, name = item.get("kind"), item.get("name")
+            if kind == "skill" and name not in full_skills:
+                not_loaded.append({"kind": kind, "name": name})
+            elif kind == "mcp" and name not in full_servers:
+                not_loaded.append({"kind": kind, "name": name})
+            elif kind == "file" and name not in full_files and name.split(" (", 1)[0] not in full_file_names:
+                not_loaded.append({"kind": kind, "name": name})
+
+    return {
+        "ok": not errors,
+        "errors": errors,
+        "clean": clean_ctx,
+        "full": full_ctx,
+        "not_loaded": not_loaded,
+    }
+
 
 def _kill_process_group(pid, sig):
     try:
@@ -198,6 +341,7 @@ def run_task(
     test_dir=None,
     grade_cmd=None,
     *,
+    arm=None,
     model="sonnet",
     effort="medium",
     timeout=300.0,
@@ -207,6 +351,15 @@ def run_task(
     env=None,
 ):
     """Run one task in a temporary copy of `workspace_dir` and grade it."""
+    if arm is not None:
+        arm_args, run_env = arm_config(arm, env)
+    else:
+        arm_args = []
+        if env is None:
+            run_env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        else:
+            run_env = dict(env)
+
     cmd = [
         *(claude_cmd or ["claude"]),
         "-p",
@@ -219,12 +372,9 @@ def run_task(
         model,
         "--effort",
         effort,
+        *arm_args,
         *(extra_args or []),
     ]
-    if env is None:
-        run_env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-    else:
-        run_env = dict(env)
 
     with tempfile.TemporaryDirectory(prefix="pantheon-run-") as tmp:
         work = Path(tmp) / "work"
