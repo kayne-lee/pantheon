@@ -74,7 +74,8 @@ def _strategy(budget, cut_margin=0.08):
             tot_n = float(len(logs) + base_n)
             p_rare = (tot_s + 0.85) / (tot_n + 24.0)
             p_alw = (tot_s + 0.5) / (tot_n + 1.0)
-            w_alw = np.clip((tot_s / tot_n - 0.15) / 0.20, 0.0, 1.0)
+            rate = tot_s / tot_n if tot_n > 0 else np.zeros(n)
+            w_alw = np.clip((rate - 0.15) / 0.20, 0.0, 1.0)
             return (1.0 - w_alw) * p_rare + w_alw * p_alw
 
         def fit():
