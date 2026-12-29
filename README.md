@@ -34,6 +34,18 @@ servers with a tool of the same name can both be credited.
 
 Run the tests with `python3 -m unittest`.
 
+## Safety and limits
+
+Benchmark runs pass a `PreToolUse` hook through `--settings` in both arms. It allows file
+tools inside the temporary task folder and sandboxed Bash, and blocks file access outside
+that folder (including `..` and symlinks) as well as every MCP call. Blocked MCP servers
+stay in the context, so their context cost is still measured without side effects. Between
+runs, the runner can stop at a run count, dollar cost, or share of your five-hour limit.
+
+**What can still get through:** your own hooks run for real in the full arm, and Bash is
+only as contained as Claude Code's built-in sandbox. This is for testing a setup you
+already trust; running strangers' skills or MCP servers needs containers ([#28](https://github.com/kayne-lee/pantheon/issues/28)).
+
 ## Why
 
 Skills, MCP servers and memory systems are easy to add and rarely measured in the

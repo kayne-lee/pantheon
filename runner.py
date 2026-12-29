@@ -16,6 +16,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from guard import make_settings
 from pantheon import split_tool
 
 STRIPPED_ENV_PREFIXES = ("CLAUDE", "MCP_", "ANTHROPIC")
@@ -224,6 +225,7 @@ def parse_stream(stdout):
     session_id = None
     result_event = None
     rate_limit_error = None
+    five_hour_utilization = None
 
     for line in stdout.splitlines():
         line = line.strip()
@@ -243,6 +245,10 @@ def parse_stream(stdout):
                 model = event["model"]
         elif etype == "rate_limit_event":
             info = event.get("rate_limit_info") or {}
+            windows = info.get("unifiedWindows") or {}
+            five_h = windows.get("five_hour") or {}
+            if isinstance(five_h.get("utilization"), (int, float)):
+                five_hour_utilization = float(five_h["utilization"])
             if info.get("status") == "rejected":
                 kind = info.get("rateLimitType") or "unknown"
                 rate_limit_error = f"rate_limit ({kind})"
@@ -319,6 +325,7 @@ def parse_stream(stdout):
         "servers_called": sorted(servers),
         "result_event": result_event,
         "rate_limit_error": rate_limit_error,
+        "five_hour_utilization": five_hour_utilization,
     }
 
 
@@ -342,6 +349,7 @@ def run_task(
     grade_cmd=None,
     *,
     arm=None,
+    guard=True,
     model="sonnet",
     effort="medium",
     timeout=300.0,
@@ -360,25 +368,32 @@ def run_task(
         else:
             run_env = dict(env)
 
-    cmd = [
-        *(claude_cmd or ["claude"]),
-        "-p",
-        prompt,
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--no-session-persistence",
-        "--model",
-        model,
-        "--effort",
-        effort,
-        *arm_args,
-        *(extra_args or []),
-    ]
-
     with tempfile.TemporaryDirectory(prefix="pantheon-run-") as tmp:
         work = Path(tmp) / "work"
         shutil.copytree(workspace_dir, work, symlinks=True)
+
+        guard_args = []
+        if guard:
+            settings_path = Path(tmp) / "pantheon-settings.json"
+            settings_path.write_text(json.dumps(make_settings(work), indent=2))
+            guard_args = ["--settings", str(settings_path)]
+
+        cmd = [
+            *(claude_cmd or ["claude"]),
+            "-p",
+            prompt,
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--model",
+            model,
+            "--effort",
+            effort,
+            *arm_args,
+            *guard_args,
+            *(extra_args or []),
+        ]
 
         started = time.monotonic()
         returncode, stdout, stderr, timed_out = _run_in_group(
@@ -441,5 +456,6 @@ def run_task(
             "tool_counts": parsed["tool_counts"],
             "skills_called": parsed["skills_called"],
             "servers_called": parsed["servers_called"],
+            "five_hour_utilization": parsed["five_hour_utilization"],
             "grade_exit_code": grade_exit_code,
         }
