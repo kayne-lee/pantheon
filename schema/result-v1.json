@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pantheon.local/schema/result-v1.json",
+  "title": "Pantheon Benchmark Result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "item",
+    "environment",
+    "measurement",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "item": {
+      "type": "object",
+      "required": ["type", "source", "commit_sha", "content_hash", "license"],
+      "properties": {
+        "type": { "enum": ["skill", "mcp"] },
+        "source": { "type": "string", "minLength": 1 },
+        "commit_sha": { "type": "string", "minLength": 7 },
+        "content_hash": { "type": "string", "minLength": 8 },
+        "version": { "type": ["string", "null"] },
+        "license": { "type": "string", "minLength": 1 }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["model", "agent_cli", "agent_version", "runner_version", "recipe_version", "category", "isolation"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "agent_cli": { "type": "string", "minLength": 1 },
+        "agent_version": { "type": "string", "minLength": 1 },
+        "runner_version": { "type": "string", "minLength": 1 },
+        "recipe_version": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "isolation": { "type": "string", "minLength": 1 }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "suite", "suite_version", "task_ids", "split", "k",
+        "pass_count", "pass_rate", "baseline_pass_rate", "pass_ci",
+        "log_step_ratio", "log_step_ci", "tokens", "wall_seconds",
+        "cost_usd", "timeouts", "tasks_made_worse"
+      ],
+      "properties": {
+        "suite": { "type": "string", "minLength": 1 },
+        "suite_version": { "type": "string", "minLength": 1 },
+        "task_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "split": { "enum": ["dev", "heldout"] },
+        "k": { "type": "integer", "minimum": 1 },
+        "pass_count": { "type": "integer", "minimum": 0 },
+        "pass_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "baseline_pass_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "pass_ci": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "log_step_ratio": { "type": "number" },
+        "log_step_ci": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "tokens": {
+          "type": "object",
+          "required": ["input", "cached", "output"],
+          "properties": {
+            "input": { "type": "number", "minimum": 0 },
+            "cached": { "type": "number", "minimum": 0 },
+            "output": { "type": "number", "minimum": 0 }
+          }
+        },
+        "wall_seconds": { "type": "number", "minimum": 0 },
+        "cost_usd": { "type": ["number", "null"] },
+        "timeouts": { "type": "integer", "minimum": 0 },
+        "tasks_made_worse": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["run_date", "submitter_type", "logs_ref", "consent_to_publish_logs"],
+      "properties": {
+        "run_date": { "type": "string", "minLength": 4 },
+        "submitter_type": { "enum": ["maintainer", "community"] },
+        "logs_ref": { "type": "string", "minLength": 1 },
+        "consent_to_publish_logs": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "item": {
+    "type": "skill",
+    "source": "https://example.invalid/example-only-skill",
+    "commit_sha": "0000000",
+    "content_hash": "example-hash-0001",
+    "version": "0.0.0",
+    "license": "MIT"
+  },
+  "environment": {
+    "model": "example-model-id",
+    "agent_cli": "example-cli",
+    "agent_version": "0.0.1",
+    "runner_version": "0.0.1",
+    "recipe_version": "v1",
+    "category": "coding",
+    "isolation": "container"
+  },
+  "measurement": {
+    "suite": "example-only-suite",
+    "suite_version": "0.1",
+    "task_ids": ["task-1"],
+    "split": "heldout",
+    "k": 1,
+    "pass_count": 0,
+    "pass_rate": 0.0,
+    "baseline_pass_rate": 0.0,
+    "pass_ci": [0.0, 0.0],
+    "log_step_ratio": 0.0,
+    "log_step_ci": [0.0, 0.0],
+    "tokens": { "input": 0, "cached": 0, "output": 0 },
+    "wall_seconds": 0.0,
+    "cost_usd": null,
+    "timeouts": 0,
+    "tasks_made_worse": []
+  },
+  "provenance": {
+    "run_date": "2026-01-01",
+    "submitter_type": "community",
+    "logs_ref": "example-only-not-real",
+    "consent_to_publish_logs": false
+  }
+}
