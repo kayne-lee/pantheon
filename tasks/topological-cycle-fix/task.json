@@ -1,0 +1,7 @@
+{
+  "id": "topological-cycle-fix",
+  "split": "dev",
+  "skill_kinds": ["debugging", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Fix `topo_sort(nodes, edges)` in `graph.py` where `edges` is a list of `(before, after)` pairs. Return a valid topological order of all `nodes` using deterministic lexicographical tie-breaking (always pick the smallest available node), handle duplicate edges cleanly, include isolated nodes, and raise `ValueError` if the graph contains a cycle. Keep `test_basic.py` passing."
+}
