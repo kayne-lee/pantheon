@@ -1,0 +1,7 @@
+{
+  "id": "template-escape-fix",
+  "split": "held_out",
+  "skill_kinds": ["reviewing", "security", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Fix `render(template, context)` in `tmpl.py`: (1) `{{ key }}` and dotted lookups like `{{ user.name }}` must HTML-escape `&`, `<`, `>`, `\"`, and `'` by default, (2) triple braces `{{{ key }}}` render unescaped text, (3) missing keys must raise `KeyError`, and (4) values containing `{{ ... }}` must not be re-expanded. Keep `test_basic.py` passing."
+}
