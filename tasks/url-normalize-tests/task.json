@@ -1,0 +1,7 @@
+{
+  "id": "url-normalize-tests",
+  "split": "held_out",
+  "skill_kinds": ["testing", "python"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Write unit tests in `test_urlnorm.py` for `normalize_url(url)` in `urlnorm.py`. Your tests must pass on `urlnorm.py` and cover: lowercasing scheme and host, stripping default ports (`:80` for http, `:443` for https) while keeping non-default ports, resolving `.` and `..` path segments, sorting query parameters, and dropping fragments."
+}
