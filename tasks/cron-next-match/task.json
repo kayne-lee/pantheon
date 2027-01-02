@@ -1,0 +1,7 @@
+{
+  "id": "cron-next-match",
+  "split": "dev",
+  "skill_kinds": ["feature", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Implement `next_run(expr, after)` in `cron.py` for standard 5-field cron expressions (`minute hour day month weekday`, where weekday 0=Sunday..6=Saturday, and 7 also means Sunday). Support `*`, integers, comma lists (`1,15`), ranges (`1-5`), and steps (`*/15`, `10-30/5`). Return the earliest `datetime` strictly after `after` (with seconds/microseconds zeroed) that matches `expr`. Raise `ValueError` on invalid expressions. Keep `test_basic.py` passing."
+}

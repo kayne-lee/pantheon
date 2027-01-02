@@ -1,0 +1,7 @@
+{
+  "id": "sql-review-fix",
+  "split": "held_out",
+  "skill_kinds": ["reviewing", "security", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Review and fix the bugs and security issues in `repo.py`: (1) eliminate SQL injection in all queries using parameterized statements, (2) ensure `get_user(username)` returns `{\"id\": ..., \"username\": ...}` and never exposes `password_hash`, and (3) ensure `transfer_note(note_id, from_user, to_user)` runs atomically so a failure leaves the database unchanged and raises `ValueError` if the note is not owned by `from_user` or `to_user` does not exist. Keep `test_basic.py` passing."
+}
