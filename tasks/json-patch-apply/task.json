@@ -1,0 +1,7 @@
+{
+  "id": "json-patch-apply",
+  "split": "held_out",
+  "skill_kinds": ["feature", "python", "testing"],
+  "grade_cmd": ["python3", "-m", "unittest", "-v", "test_hidden.py"],
+  "prompt": "Implement `apply_patch(doc, ops)` in `patch.py` supporting a subset of RFC 6902 JSON Patch (`add`, `remove`, `replace`, `move`). Do not mutate `doc` (return a new object). Support JSON Pointer escaping (`~1` -> `/`, `~0` -> `~`), list indices including `-` for append on `add`, and raise `ValueError` for unknown ops, missing paths, or out-of-range indices. Keep `test_basic.py` passing."
+}
